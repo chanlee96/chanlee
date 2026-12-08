@@ -1,0 +1,2727 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="description" content="6개 조 · 8개 부스 실시간 점수 집계 및 최종 대결 전광판 웹앱" />
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230f172a'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='34'%3E%F0%9F%8F%86%3C/text%3E%3C/svg%3E"
+  />
+  <title>6개 조 · 8개 부스 실시간 점수 집계</title>
+  <style>
+:root {
+  --bg: #f4f6fb;
+  --surface: #ffffff;
+  --surface-alt: #f8fafc;
+  --text: #0f172a;
+  --text-muted: #64748b;
+  --border: #e2e8f0;
+  --primary: #2563eb;
+  --primary-hover: #1d4ed8;
+  --danger: #dc2626;
+  --danger-hover: #b91c1c;
+  --success: #16a34a;
+  --warning: #d97706;
+  --radius: 14px;
+  --shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", "Segoe UI", sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.45;
+  min-height: 100vh;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* Container & Layout */
+.container {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 16px;
+}
+
+.container-narrow {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 12px 14px 48px;
+}
+
+.container-wide {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 16px 20px 48px;
+}
+
+/* Header / Topbar */
+.topbar {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  z-index: 30;
+}
+
+.topbar-inner {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 800;
+  font-size: 1.05rem;
+}
+
+.status-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.pill-live { background: #dcfce7; color: #166534; }
+.pill-locked { background: #fee2e2; color: #991b1b; }
+.pill-blind { background: #ede9fe; color: #5b21b6; }
+.pill-winner { background: #fef3c7; color: #92400e; }
+.pill-offline { background: #f1f5f9; color: #64748b; }
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  display: inline-block;
+}
+
+/* Cards */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 18px;
+  margin-bottom: 16px;
+}
+
+.card-title {
+  margin: 0 0 12px;
+  font-size: 1.08rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* Grids */
+.grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 900px) {
+  .grid-3 { grid-template-columns: 1fr; }
+  .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 520px) {
+  .grid-2 { grid-template-columns: 1fr; }
+}
+
+/* Buttons & Inputs */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: none;
+  border-radius: 10px;
+  padding: 11px 16px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.08s ease, background 0.15s ease, opacity 0.15s ease;
+  text-decoration: none;
+  font-family: inherit;
+}
+
+.btn:active:not(:disabled) { transform: scale(0.97); }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.btn-primary { background: var(--primary); color: #fff; }
+.btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+
+.btn-dark { background: #0f172a; color: #fff; }
+.btn-dark:hover:not(:disabled) { background: #1e293b; }
+
+.btn-success { background: var(--success); color: #fff; }
+.btn-success:hover:not(:disabled) { background: #15803d; }
+
+.btn-warning { background: var(--warning); color: #fff; }
+.btn-warning:hover:not(:disabled) { background: #b45309; }
+
+.btn-danger { background: var(--danger); color: #fff; }
+.btn-danger:hover:not(:disabled) { background: var(--danger-hover); }
+
+.btn-outline {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+.btn-outline:hover:not(:disabled) { background: var(--surface-alt); }
+
+.btn-sm { padding: 6px 11px; font-size: 0.82rem; border-radius: 8px; }
+.btn-lg { padding: 15px 18px; font-size: 1.05rem; border-radius: 12px; }
+.btn-block { width: 100%; }
+
+.form-group {
+  margin-bottom: 12px;
+}
+
+.form-group label {
+  display: block;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-bottom: 5px;
+}
+
+input[type="text"],
+input[type="password"],
+input[type="number"],
+select {
+  width: 100%;
+  padding: 11px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: 0.98rem;
+  font-family: inherit;
+  background: #fff;
+  color: var(--text);
+}
+
+input:focus, select:focus {
+  outline: 2px solid rgba(37, 99, 235, 0.25);
+  border-color: var(--primary);
+}
+
+/* Home Hero */
+.hero {
+  background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+  color: #fff;
+  border-radius: 18px;
+  padding: 24px;
+  margin-bottom: 18px;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.18);
+}
+
+.hero h1 {
+  margin: 0 0 8px;
+  font-size: 1.55rem;
+  font-weight: 900;
+}
+
+.hero p {
+  margin: 0 0 14px;
+  color: #cbd5e1;
+  font-size: 0.92rem;
+}
+
+/* Compact Standings Table */
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+th, td {
+  padding: 10px 10px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  white-space: nowrap;
+}
+
+th {
+  background: var(--surface-alt);
+  font-weight: 800;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.center { text-align: center; }
+
+.team-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 800;
+}
+
+.team-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+}
+
+/* Tabs */
+.tabs {
+  display: flex;
+  gap: 6px;
+  background: #e2e8f0;
+  padding: 5px;
+  border-radius: 12px;
+  margin-bottom: 14px;
+  overflow-x: auto;
+}
+
+.tab-btn {
+  flex: 1;
+  min-width: 90px;
+  border: none;
+  background: transparent;
+  color: #475569;
+  font-weight: 800;
+  font-size: 0.92rem;
+  padding: 10px 12px;
+  border-radius: 9px;
+  cursor: pointer;
+  font-family: inherit;
+  white-space: nowrap;
+}
+
+.tab-btn.active {
+  background: #fff;
+  color: var(--text);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+}
+
+/* Banners */
+.banner {
+  padding: 13px 16px;
+  border-radius: 12px;
+  font-weight: 700;
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.banner-danger { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
+.banner-info { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; }
+.banner-purple { background: #f5f3ff; border: 1px solid #ddd6fe; color: #5b21b6; }
+
+/* Teacher Match UI */
+.team-grid-6 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.team-pick-btn {
+  border: 2px solid var(--border);
+  background: #fff;
+  border-radius: 12px;
+  padding: 14px 8px;
+  font-size: 1.05rem;
+  font-weight: 800;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  transition: transform 0.08s ease, box-shadow 0.15s ease;
+  font-family: inherit;
+}
+
+.team-pick-btn:active:not(:disabled) { transform: scale(0.96); }
+
+.team-pick-btn.selected {
+  color: #fff;
+  box-shadow: 0 6px 14px rgba(15, 23, 42, 0.18);
+}
+
+.vs-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 14px;
+  background: var(--surface-alt);
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+  margin: 14px 0;
+  font-weight: 900;
+  font-size: 1.1rem;
+}
+
+.vs-pill {
+  padding: 6px 14px;
+  border-radius: 999px;
+  color: #fff;
+  min-width: 78px;
+  text-align: center;
+}
+
+.vs-empty {
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #64748b;
+  min-width: 78px;
+  text-align: center;
+}
+
+.result-actions {
+  display: grid;
+  grid-template-columns: 1fr 0.75fr 1fr;
+  gap: 8px;
+}
+
+/* Teacher Mission Cards */
+.mission-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 420px) {
+  .mission-grid { grid-template-columns: 1fr; }
+}
+
+.mission-card {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-top: 5px solid var(--team-color, #3b82f6);
+  border-radius: 14px;
+  padding: 14px;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mission-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.mission-count {
+  font-size: 2rem;
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.mission-btns {
+  display: grid;
+  grid-template-columns: 1fr 2.2fr;
+  gap: 8px;
+}
+
+/* Record & Audit Lists */
+.record-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.record-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.record-meta {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+/* Admin Booth Summary Cards */
+.booth-stat-card {
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px;
+}
+
+.booth-stat-title {
+  font-weight: 800;
+  font-size: 0.95rem;
+}
+
+.booth-stat-loc {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+}
+
+.booth-stat-nums {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.admin-controls-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+/* Scoreboard Mode (Projector / TV) */
+.board-shell {
+  min-height: 100vh;
+  background: radial-gradient(circle at top, #1e293b 0%, #0b1120 75%);
+  color: #f8fafc;
+  padding: 20px 28px 36px;
+  display: flex;
+  flex-direction: column;
+}
+
+.board-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+
+.board-title {
+  font-size: clamp(1.4rem, 2.8vw, 2.35rem);
+  font-weight: 900;
+  margin: 0;
+  letter-spacing: -0.02em;
+}
+
+.board-winner-banner {
+  background: linear-gradient(135deg, #f59e0b 0%, #fbbf24 50%, #f59e0b 100%);
+  color: #0f172a;
+  border-radius: 18px;
+  padding: 20px 26px;
+  margin-bottom: 22px;
+  text-align: center;
+  box-shadow: 0 12px 36px rgba(245, 158, 11, 0.35);
+  animation: popIn 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.board-winner-banner h2 {
+  margin: 0 0 6px;
+  font-size: clamp(1.5rem, 3.2vw, 2.6rem);
+  font-weight: 900;
+}
+
+.board-winner-banner p {
+  margin: 0;
+  font-size: clamp(1rem, 1.6vw, 1.35rem);
+  font-weight: 800;
+}
+
+.board-blind-banner {
+  background: rgba(124, 58, 237, 0.22);
+  border: 2px solid #8b5cf6;
+  color: #ede9fe;
+  border-radius: 16px;
+  padding: 16px 20px;
+  margin-bottom: 20px;
+  text-align: center;
+  font-size: clamp(1rem, 1.8vw, 1.35rem);
+  font-weight: 800;
+}
+
+.board-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  flex: 1;
+  justify-content: center;
+}
+
+.board-row {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 16px;
+  padding: 14px 18px;
+  display: grid;
+  grid-template-columns: 64px 130px 1fr 130px;
+  align-items: center;
+  gap: 16px;
+}
+
+.board-row.rank-1 {
+  background: rgba(251, 191, 36, 0.12);
+  border-color: rgba(251, 191, 36, 0.45);
+}
+
+.board-rank {
+  font-size: clamp(1.4rem, 2.4vw, 2.1rem);
+  font-weight: 900;
+  text-align: center;
+  color: #e2e8f0;
+}
+
+.board-row.rank-1 .board-rank { color: #fbbf24; }
+
+.board-team {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: clamp(1.1rem, 1.9vw, 1.6rem);
+  font-weight: 900;
+}
+
+.board-bar-track {
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  height: 40px;
+  overflow: hidden;
+  position: relative;
+}
+
+.board-bar-fill {
+  height: 100%;
+  border-radius: 12px;
+  transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  display: flex;
+  align-items: center;
+  padding-left: 14px;
+  font-weight: 800;
+  font-size: 0.92rem;
+  color: #fff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+  white-space: nowrap;
+}
+
+.board-score {
+  text-align: right;
+  font-size: clamp(1.5rem, 2.6vw, 2.3rem);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.board-sub {
+  font-size: 0.78rem;
+  color: #94a3b8;
+  font-weight: 600;
+  text-align: right;
+}
+
+@media (max-width: 760px) {
+  .board-row {
+    grid-template-columns: 44px 1fr 90px;
+    gap: 10px;
+  }
+  .board-bar-track {
+    grid-column: 1 / -1;
+    height: 28px;
+  }
+}
+
+/* Toast */
+#toast-container {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(92vw, 420px);
+  pointer-events: none;
+}
+
+.toast {
+  background: #0f172a;
+  color: #fff;
+  padding: 12px 16px;
+  border-radius: 12px;
+  font-weight: 700;
+  font-size: 0.92rem;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.28);
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  animation: fadeUp 0.2s ease;
+}
+
+.toast-error { background: #dc2626; }
+.toast-success { background: #15803d; }
+
+.confetti-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 80;
+}
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes popIn {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <div id="toast-container" aria-live="polite"></div>
+  <canvas id="confetti-canvas" class="confetti-canvas hidden"></canvas>
+  <script>
+(() => {
+  "use strict";
+
+  // ---------------- State ----------------
+  const state = {
+    route: parseRoute(),
+    sseConnected: false,
+    publicState: null,
+    boothToken: localStorage.getItem("boothToken") || "",
+    boothId: Number(localStorage.getItem("boothId") || 0),
+    boothState: null,
+    boothTab: "match", // match | mission | history
+    matchTeamA: null,
+    matchTeamB: null,
+    busy: false,
+
+    adminToken: localStorage.getItem("adminToken") || "",
+    adminData: null,
+    adminTab: "overview", // overview | final | logs | settings
+    adminLogSubtab: "records", // records | audit
+    adminBoothFilter: "all",
+    finalDraft: null, // { preset: number[], rows: { [team_id]: { rank, points } } }
+    settingsDraft: null,
+  };
+
+  function parseRoute() {
+    const hash = (window.location.hash || "").replace(/^#\/?/, "").trim();
+    if (hash === "board") return "board";
+    if (hash === "booth") return "booth";
+    if (hash === "admin") return "admin";
+    return "home";
+  }
+
+  function navigate(route) {
+    window.location.hash = route === "home" ? "#home" : `#${route}`;
+  }
+
+  // ---------------- Utils ----------------
+  function esc(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function showToast(message, type = "info", duration = 2600) {
+    const box = document.getElementById("toast-container");
+    const el = document.createElement("div");
+    el.className = `toast ${type === "error" ? "toast-error" : type === "success" ? "toast-success" : ""}`;
+    el.textContent = message;
+    box.appendChild(el);
+    setTimeout(() => {
+      el.remove();
+    }, duration);
+  }
+
+  // ---------------- Standalone LocalStorage Fallback Engine ----------------
+  const LOCAL_STORAGE_KEY = "scoring_app_standalone_v1";
+
+  function nowLocalStr() {
+    const d = new Date();
+    const p = (n) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+  }
+
+  function createDefaultLocalStore() {
+    return {
+      nextId: 1,
+      settings: {
+        event_title: "6개 조 · 8개 부스 실시간 점수 집계",
+        admin_pin: "0000",
+        prelim_locked: false,
+        blind_mode: false,
+        winner_announced: false,
+        final_points_preset: [5, 4, 3, 2, 1, 0],
+      },
+      teams: [
+        { id: 1, name: "1조", color: "#EF4444" },
+        { id: 2, name: "2조", color: "#F97316" },
+        { id: 3, name: "3조", color: "#EAB308" },
+        { id: 4, name: "4조", color: "#22C55E" },
+        { id: 5, name: "5조", color: "#3B82F6" },
+        { id: 6, name: "6조", color: "#8B5CF6" },
+      ],
+      booths: Array.from({ length: 8 }, (_, i) => ({
+        id: i + 1,
+        name: `${i + 1}번 부스`,
+        location: `장소 ${i + 1}`,
+        pin: `100${i + 1}`,
+      })),
+      matches: [],
+      missions: [],
+      final_scores: Array.from({ length: 6 }, (_, i) => ({
+        team_id: i + 1,
+        rank: null,
+        points: 0,
+        updated_at: nowLocalStr(),
+      })),
+      audit_logs: [],
+    };
+  }
+
+  function readLocalStore() {
+    try {
+      const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (_) {}
+    const init = createDefaultLocalStore();
+    saveLocalStore(init);
+    return init;
+  }
+
+  function saveLocalStore(store) {
+    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(store));
+  }
+
+  function pushLocalAudit(store, actorType, actorId, actorName, action, targetType, targetId, summary) {
+    store.audit_logs.unshift({
+      id: store.nextId++,
+      actor_type: actorType,
+      actor_id: actorId,
+      actor_name: actorName,
+      action,
+      target_type: targetType,
+      target_id: targetId,
+      summary,
+      created_at: nowLocalStr(),
+    });
+    if (store.audit_logs.length > 200) store.audit_logs.length = 200;
+  }
+
+  function computeLocalSnapshot(store, includeSecrets = false) {
+    const teamStats = {};
+    const matrix = {};
+    const finalMap = Object.fromEntries(store.final_scores.map((f) => [f.team_id, f]));
+
+    for (const t of store.teams) {
+      teamStats[t.id] = {
+        team_id: t.id,
+        name: t.name,
+        color: t.color,
+        match_wins: 0,
+        match_draws: 0,
+        match_losses: 0,
+        match_points: 0,
+        mission_points: 0,
+        prelim_points: 0,
+        final_rank: finalMap[t.id]?.rank ?? null,
+        final_points: Number(finalMap[t.id]?.points || 0),
+        total_points: 0,
+      };
+      matrix[String(t.id)] = {};
+      for (const b of store.booths) {
+        matrix[String(t.id)][String(b.id)] = { match_points: 0, match_wins: 0, mission_points: 0, subtotal: 0 };
+      }
+    }
+
+    const boothStats = {};
+    for (const b of store.booths) {
+      boothStats[b.id] = {
+        booth_id: b.id,
+        name: b.name,
+        location: b.location,
+        match_count: 0,
+        mission_ops_count: 0,
+        mission_total_points: 0,
+        total_entries: 0,
+      };
+    }
+
+    for (const m of store.matches) {
+      if (m.is_deleted) continue;
+      if (boothStats[m.booth_id]) {
+        boothStats[m.booth_id].match_count += 1;
+        boothStats[m.booth_id].total_entries += 1;
+      }
+      if (m.winner_team_id === null) {
+        if (teamStats[m.team_a_id]) teamStats[m.team_a_id].match_draws += 1;
+        if (teamStats[m.team_b_id]) teamStats[m.team_b_id].match_draws += 1;
+      } else {
+        const loser = m.winner_team_id === m.team_a_id ? m.team_b_id : m.team_a_id;
+        if (teamStats[m.winner_team_id]) {
+          teamStats[m.winner_team_id].match_wins += 1;
+          teamStats[m.winner_team_id].match_points += m.points;
+          const c = matrix[String(m.winner_team_id)]?.[String(m.booth_id)];
+          if (c) {
+            c.match_wins += 1;
+            c.match_points += m.points;
+          }
+        }
+        if (teamStats[loser]) teamStats[loser].match_losses += 1;
+      }
+    }
+
+    for (const ms of store.missions) {
+      if (ms.is_deleted) continue;
+      if (boothStats[ms.booth_id]) {
+        boothStats[ms.booth_id].mission_ops_count += 1;
+        boothStats[ms.booth_id].mission_total_points += ms.delta;
+        boothStats[ms.booth_id].total_entries += 1;
+      }
+      if (teamStats[ms.team_id]) {
+        teamStats[ms.team_id].mission_points += ms.delta;
+        const c = matrix[String(ms.team_id)]?.[String(ms.booth_id)];
+        if (c) c.mission_points += ms.delta;
+      }
+    }
+
+    for (const t of store.teams) {
+      const st = teamStats[t.id];
+      st.prelim_points = st.match_points + st.mission_points;
+      st.total_points = st.prelim_points + st.final_points;
+      for (const b of store.booths) {
+        const c = matrix[String(t.id)][String(b.id)];
+        c.subtotal = c.match_points + c.mission_points;
+      }
+    }
+
+    const standings = Object.values(teamStats).sort(
+      (a, b) => b.total_points - a.total_points || b.final_points - a.final_points || b.match_wins - a.match_wins || a.team_id - b.team_id
+    );
+    let prevPts = null;
+    let curRank = 0;
+    standings.forEach((st, idx) => {
+      if (prevPts === null || st.total_points !== prevPts) {
+        curRank = idx + 1;
+        prevPts = st.total_points;
+      }
+      st.rank = curRank;
+    });
+
+    const settingsOut = {
+      event_title: store.settings.event_title,
+      prelim_locked: Boolean(store.settings.prelim_locked),
+      blind_mode: Boolean(store.settings.blind_mode),
+      winner_announced: Boolean(store.settings.winner_announced),
+      final_points_preset: [...store.settings.final_points_preset],
+    };
+    if (includeSecrets) settingsOut.admin_pin = store.settings.admin_pin;
+
+    return {
+      settings: settingsOut,
+      teams: store.teams.map((t) => ({ ...t })),
+      booths: store.booths.map((b) => (includeSecrets ? { ...b } : { id: b.id, name: b.name, location: b.location })),
+      standings,
+      winners: standings.filter((s) => s.rank === 1),
+      booth_stats: store.booths.map((b) => boothStats[b.id]),
+      matrix,
+      final_scores: store.final_scores.map((f) => ({ ...f })),
+      server_time: nowLocalStr(),
+    };
+  }
+
+  function buildLocalBoothState(store, boothId) {
+    const booth = store.booths.find((b) => b.id === boothId);
+    if (!booth) throw new Error("존재하지 않는 부스입니다.");
+    const teamMap = Object.fromEntries(store.teams.map((t) => [t.id, t]));
+    const counts = Object.fromEntries(store.teams.map((t) => [String(t.id), 0]));
+    const records = [];
+    for (const ms of store.missions) {
+      if (ms.is_deleted || ms.booth_id !== boothId) continue;
+      counts[String(ms.team_id)] = (counts[String(ms.team_id)] || 0) + ms.delta;
+      records.push({
+        record_type: "mission",
+        id: ms.id,
+        team_id: ms.team_id,
+        delta: ms.delta,
+        summary: `${teamMap[ms.team_id]?.name || ms.team_id + "조"} 미션 ${ms.delta > 0 ? "+1" : "-1"}점`,
+        created_at: ms.created_at,
+      });
+    }
+    for (const m of store.matches) {
+      if (m.is_deleted || m.booth_id !== boothId) continue;
+      const ta = teamMap[m.team_a_id]?.name || `${m.team_a_id}조`;
+      const tb = teamMap[m.team_b_id]?.name || `${m.team_b_id}조`;
+      const summary = m.winner_team_id === null
+        ? `${ta} vs ${tb} · 무승부 (0점)`
+        : `${ta} vs ${tb} · ${teamMap[m.winner_team_id]?.name || m.winner_team_id + "조"} 승 (+${m.points}점)`;
+      records.push({ record_type: "match", id: m.id, summary, created_at: m.created_at });
+    }
+    records.sort((a, b) => b.id - a.id);
+    return {
+      booth: { id: booth.id, name: booth.name, location: booth.location },
+      event_title: store.settings.event_title,
+      prelim_locked: Boolean(store.settings.prelim_locked),
+      blind_mode: Boolean(store.settings.blind_mode),
+      teams: store.teams.map((t) => ({ ...t })),
+      mission_counts: counts,
+      recent_records: records.slice(0, 50),
+    };
+  }
+
+  function buildLocalAdminDashboard(store) {
+    const snap = computeLocalSnapshot(store, true);
+    const teamMap = Object.fromEntries(store.teams.map((t) => [t.id, t.name]));
+    const boothMap = Object.fromEntries(store.booths.map((b) => [b.id, b.name]));
+    const records = [];
+    for (const m of store.matches) {
+      if (m.is_deleted) continue;
+      const bname = boothMap[m.booth_id] || `${m.booth_id}번 부스`;
+      const ta = teamMap[m.team_a_id] || `${m.team_a_id}조`;
+      const tb = teamMap[m.team_b_id] || `${m.team_b_id}조`;
+      const summary = m.winner_team_id === null
+        ? `[${bname}] ${ta} vs ${tb} · 무승부 (0점)`
+        : `[${bname}] ${ta} vs ${tb} · ${teamMap[m.winner_team_id] || m.winner_team_id + "조"} 승 (+${m.points}점)`;
+      records.push({ record_type: "match", id: m.id, booth_id: m.booth_id, booth_name: bname, summary, created_at: m.created_at });
+    }
+    for (const ms of store.missions) {
+      if (ms.is_deleted) continue;
+      const bname = boothMap[ms.booth_id] || `${ms.booth_id}번 부스`;
+      const tname = teamMap[ms.team_id] || `${ms.team_id}조`;
+      records.push({
+        record_type: "mission",
+        id: ms.id,
+        booth_id: ms.booth_id,
+        booth_name: bname,
+        summary: `[${bname}] ${tname} 미션 ${ms.delta > 0 ? "+1" : "-1"}점`,
+        created_at: ms.created_at,
+      });
+    }
+    records.sort((a, b) => b.id - a.id);
+    snap.records = records.slice(0, 120);
+    snap.audit_logs = [...store.audit_logs];
+    return snap;
+  }
+
+  function downloadLocalCsv() {
+    const store = readLocalStore();
+    const snap = computeLocalSnapshot(store, false);
+    const csvCell = (v) => {
+      const s = String(v ?? "");
+      return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const rows = [
+      [snap.settings.event_title, "집계 시각", snap.server_time],
+      [],
+      ["[1. 최종 순위표]"],
+      ["순위", "조", "대결 승", "대결 무", "대결 패", "대결 점수", "부스 미션 점수", "예선 소계", "최종 게임 순위", "최종 게임 점수", "총점"],
+      ...snap.standings.map((st) => [
+        st.rank, st.name, st.match_wins, st.match_draws, st.match_losses,
+        st.match_points, st.mission_points, st.prelim_points,
+        st.final_rank !== null ? st.final_rank : "-", st.final_points, st.total_points,
+      ]),
+      [],
+      ["[2. 6개 조 x 8개 부스 상세 집계 매트릭스]"],
+      ["조", ...snap.booths.map((b) => `${b.name}(${b.location})`), "예선 합계"],
+      ...snap.teams.map((t) => {
+        let sum = 0;
+        const cells = snap.booths.map((b) => {
+          const c = snap.matrix[String(t.id)][String(b.id)];
+          sum += c.subtotal;
+          return `대결 ${c.match_points} / 미션 ${c.mission_points} (합 ${c.subtotal})`;
+        });
+        return [t.name, ...cells, sum];
+      }),
+    ];
+    const csv = "\ufeff" + rows.map((r) => r.map(csvCell).join(",")).join("\r\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "event_scores.csv";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+
+  async function localApi(path, options = {}, authRole = null) {
+    const method = (options.method || "GET").toUpperCase();
+    const body = options.body || {};
+    const store = readLocalStore();
+
+    if (method === "GET" && path === "/api/state") {
+      const snap = computeLocalSnapshot(store, false);
+      if (snap.settings.blind_mode && authRole !== "admin") {
+        snap.standings = snap.teams.map((t) => ({
+          team_id: t.id, name: t.name, color: t.color, rank: null,
+          match_wins: null, match_draws: null, match_losses: null,
+          match_points: null, mission_points: null, prelim_points: null,
+          final_rank: null, final_points: null, total_points: null,
+        }));
+        snap.winners = [];
+        snap.matrix = {};
+        snap.final_scores = [];
+      }
+      return snap;
+    }
+
+    if (method === "POST" && path === "/api/auth/booth") {
+      const b = store.booths.find((x) => x.id === Number(body.booth_id));
+      if (!b || String(b.pin).trim() !== String(body.pin || "").trim()) {
+        throw new Error("부스 번호 또는 PIN이 올바르지 않습니다.");
+      }
+      return { token: `local-booth-${b.id}`, booth: { id: b.id, name: b.name, location: b.location } };
+    }
+
+    if (method === "POST" && path === "/api/auth/admin") {
+      if (String(store.settings.admin_pin).trim() !== String(body.pin || "").trim()) {
+        throw new Error("관리자 PIN이 올바르지 않습니다.");
+      }
+      return { token: "local-admin" };
+    }
+
+    if (path.startsWith("/api/booth/")) {
+      const boothId = state.boothId || Number((state.boothToken || "").replace("local-booth-", ""));
+      if (!boothId) throw new Error("부스 인증이 필요합니다.");
+
+      if (method === "GET" && path === "/api/booth/me") return buildLocalBoothState(store, boothId);
+
+      if (store.settings.prelim_locked) throw new Error("예선이 마감되어 점수를 입력/취소할 수 없습니다.");
+      const booth = store.booths.find((b) => b.id === boothId);
+
+      if (method === "POST" && path === "/api/booth/match") {
+        const ta = Number(body.team_a_id);
+        const tb = Number(body.team_b_id);
+        const res = String(body.result || "").toUpperCase();
+        if (ta === tb) throw new Error("서로 다른 두 조를 선택해야 합니다.");
+        const winner = res === "A" ? ta : res === "B" ? tb : null;
+        const pts = winner === null ? 0 : 1;
+        const id = store.nextId++;
+        const ts = nowLocalStr();
+        store.matches.push({ id, booth_id: boothId, team_a_id: ta, team_b_id: tb, winner_team_id: winner, points: pts, is_deleted: false, created_at: ts });
+        const tMap = Object.fromEntries(store.teams.map((t) => [t.id, t.name]));
+        const summary = winner === null ? `${tMap[ta]} vs ${tMap[tb]} → 무승부 (0점)` : `${tMap[ta]} vs ${tMap[tb]} → ${tMap[winner]} 승 (+1점)`;
+        pushLocalAudit(store, "booth", boothId, booth.name, "CREATE_MATCH", "match", id, summary);
+        saveLocalStore(store);
+        return { record: { id, summary, created_at: ts }, booth_state: buildLocalBoothState(store, boothId) };
+      }
+
+      if (method === "POST" && path === "/api/booth/mission") {
+        const tid = Number(body.team_id);
+        const delta = Number(body.delta);
+        const cur = store.missions.filter((m) => !m.is_deleted && m.booth_id === boothId && m.team_id === tid).reduce((s, m) => s + m.delta, 0);
+        if (cur + delta < 0) throw new Error("미션 점수는 0 미만으로 내려갈 수 없습니다.");
+        const id = store.nextId++;
+        const ts = nowLocalStr();
+        store.missions.push({ id, booth_id: boothId, team_id: tid, delta, is_deleted: false, created_at: ts });
+        const tname = store.teams.find((t) => t.id === tid)?.name || `${tid}조`;
+        const summary = `${tname} 미션 ${delta > 0 ? "+1" : "-1"}점 (부스 누적 ${cur + delta}점)`;
+        pushLocalAudit(store, "booth", boothId, booth.name, "CREATE_MISSION", "mission", id, summary);
+        saveLocalStore(store);
+        return { record: { id, team_id: tid, new_total: cur + delta, summary, created_at: ts }, booth_state: buildLocalBoothState(store, boothId) };
+      }
+
+      if (method === "POST" && path === "/api/booth/undo") {
+        deleteLocalRecord(store, body.record_type, Number(body.record_id), "booth", boothId, booth.name, boothId);
+        saveLocalStore(store);
+        return { result: { deleted: true }, booth_state: buildLocalBoothState(store, boothId) };
+      }
+    }
+
+    if (path.startsWith("/api/admin/")) {
+      if (method === "GET" && path === "/api/admin/dashboard") return buildLocalAdminDashboard(store);
+
+      if (method === "POST" && path === "/api/admin/controls") {
+        const changes = [];
+        if (typeof body.prelim_locked === "boolean") {
+          store.settings.prelim_locked = body.prelim_locked;
+          changes.push(body.prelim_locked ? "예선 마감" : "예선 마감 해제");
+        }
+        if (typeof body.blind_mode === "boolean") {
+          store.settings.blind_mode = body.blind_mode;
+          changes.push(body.blind_mode ? "블라인드 모드 ON" : "블라인드 모드 OFF");
+        }
+        if (typeof body.winner_announced === "boolean") {
+          store.settings.winner_announced = body.winner_announced;
+          if (body.winner_announced) store.settings.blind_mode = false;
+          changes.push(body.winner_announced ? "최종 우승 발표" : "최종 우승 발표 해제");
+        }
+        if (changes.length) pushLocalAudit(store, "admin", null, "관리자(본부)", "UPDATE_CONTROLS", "settings", null, changes.join(", "));
+        saveLocalStore(store);
+        return { settings: computeLocalSnapshot(store, false).settings };
+      }
+
+      if (method === "POST" && path === "/api/admin/final-scores") {
+        if (Array.isArray(body.preset) && body.preset.length === 6) {
+          store.settings.final_points_preset = body.preset.map((x) => Number(x || 0));
+        }
+        const ts = nowLocalStr();
+        const parts = [];
+        for (const item of body.scores || []) {
+          const row = store.final_scores.find((f) => f.team_id === Number(item.team_id));
+          if (row) {
+            row.rank = item.rank === null || item.rank === "" ? null : Number(item.rank);
+            row.points = Number(item.points || 0);
+            row.updated_at = ts;
+            parts.push(`${row.team_id}조(${row.points}점)`);
+          }
+        }
+        if (body.announce_winner) {
+          store.settings.winner_announced = true;
+          store.settings.blind_mode = false;
+        }
+        pushLocalAudit(store, "admin", null, "관리자(본부)", body.announce_winner ? "ANNOUNCE_WINNER" : "UPDATE_FINAL_SCORES", "final_scores", null, parts.join(", "));
+        saveLocalStore(store);
+        return computeLocalSnapshot(store, false);
+      }
+
+      if (method === "PUT" && path === "/api/admin/settings") {
+        if (body.event_title) store.settings.event_title = String(body.event_title).trim();
+        if (body.admin_pin) store.settings.admin_pin = String(body.admin_pin).trim();
+        if (Array.isArray(body.teams)) {
+          store.teams = body.teams.map((t) => ({ id: Number(t.id), name: String(t.name).trim(), color: String(t.color).trim() }));
+        }
+        if (Array.isArray(body.booths)) {
+          store.booths = body.booths.map((b) => ({ id: Number(b.id), name: String(b.name).trim(), location: String(b.location || "").trim(), pin: String(b.pin).trim() }));
+        }
+        pushLocalAudit(store, "admin", null, "관리자(본부)", "UPDATE_SETTINGS", "settings", null, "설정 저장");
+        saveLocalStore(store);
+        return buildLocalAdminDashboard(store);
+      }
+
+      if (method === "POST" && path === "/api/admin/reset") {
+        store.matches = [];
+        store.missions = [];
+        store.final_scores.forEach((f) => { f.rank = null; f.points = 0; f.updated_at = nowLocalStr(); });
+        store.settings.prelim_locked = false;
+        store.settings.blind_mode = false;
+        store.settings.winner_announced = false;
+        pushLocalAudit(store, "admin", null, "관리자(본부)", "RESET_SCORES", "all", null, "대회 점수 전체 초기화 실행");
+        saveLocalStore(store);
+        return { ok: true };
+      }
+
+      if (method === "DELETE" && path.startsWith("/api/admin/records/")) {
+        const parts = path.split("/").filter(Boolean);
+        deleteLocalRecord(store, parts[3], Number(parts[4]), "admin", null, "관리자(본부)", null);
+        saveLocalStore(store);
+        return { deleted: true };
+      }
+    }
+
+    throw new Error("지원하지 않는 요청입니다.");
+  }
+
+  function deleteLocalRecord(store, type, id, actorType, actorId, actorName, enforceBoothId) {
+    const list = type === "match" ? store.matches : store.missions;
+    const rec = list.find((r) => r.id === id && !r.is_deleted);
+    if (!rec) throw new Error("이미 삭제되었거나 존재하지 않는 기록입니다.");
+    if (enforceBoothId !== null && rec.booth_id !== enforceBoothId) throw new Error("다른 부스의 기록은 취소할 수 없습니다.");
+    if (type === "mission") {
+      const cur = store.missions.filter((m) => !m.is_deleted && m.booth_id === rec.booth_id && m.team_id === rec.team_id).reduce((s, m) => s + m.delta, 0);
+      if (cur - rec.delta < 0) throw new Error("이 기록을 취소하면 해당 조의 미션 점수가 0 미만이 됩니다.");
+    }
+    rec.is_deleted = true;
+    pushLocalAudit(store, actorType, actorId, actorName, type === "match" ? "DELETE_MATCH" : "DELETE_MISSION", type, id, `기록 #${id} 취소(삭제)`);
+  }
+
+  async function apiFetch(path, options = {}, authRole = null) {
+    if (syncMode === "local") {
+      return localApi(path, options, authRole);
+    }
+    const headers = Object.assign({ "Content-Type": "application/json" }, options.headers || {});
+    if (authRole === "booth" && state.boothToken) {
+      headers["Authorization"] = `Bearer ${state.boothToken}`;
+    } else if (authRole === "admin" && state.adminToken) {
+      headers["Authorization"] = `Bearer ${state.adminToken}`;
+    }
+    const resp = await fetch(path, {
+      ...options,
+      headers,
+      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      if (resp.status === 401) {
+        if (authRole === "booth") {
+          state.boothToken = "";
+          localStorage.removeItem("boothToken");
+        } else if (authRole === "admin") {
+          state.adminToken = "";
+          localStorage.removeItem("adminToken");
+        }
+      }
+      throw new Error(data.error || `요청 실패 (${resp.status})`);
+    }
+    return data;
+  }
+
+  // ---------------- Data Loading ----------------
+  async function loadPublicState() {
+    const authRole = state.route === "admin" && state.adminToken ? "admin" : null;
+    state.publicState = await apiFetch("/api/state", {}, authRole);
+    if (state.publicState?.settings?.event_title) {
+      document.title = state.publicState.settings.event_title;
+    }
+  }
+
+  async function loadBoothState() {
+    if (!state.boothToken) {
+      state.boothState = null;
+      return;
+    }
+    try {
+      state.boothState = await apiFetch("/api/booth/me", {}, "booth");
+    } catch (err) {
+      state.boothState = null;
+      showToast(err.message, "error");
+    }
+  }
+
+  async function loadAdminData(resetDrafts = false) {
+    if (!state.adminToken) {
+      state.adminData = null;
+      return;
+    }
+    try {
+      const data = await apiFetch("/api/admin/dashboard", {}, "admin");
+      state.adminData = data;
+      if (resetDrafts || !state.finalDraft) {
+        syncFinalDraftFromAdmin(data);
+      }
+      if (resetDrafts || !state.settingsDraft) {
+        syncSettingsDraftFromAdmin(data);
+      }
+    } catch (err) {
+      state.adminData = null;
+      showToast(err.message, "error");
+    }
+  }
+
+  function syncFinalDraftFromAdmin(data) {
+    const rows = {};
+    for (const fs of data.final_scores) {
+      rows[fs.team_id] = {
+        rank: fs.rank !== null && fs.rank !== undefined ? String(fs.rank) : "",
+        points: Number(fs.points || 0),
+      };
+    }
+    state.finalDraft = {
+      preset: [...data.settings.final_points_preset],
+      rows,
+    };
+  }
+
+  function syncSettingsDraftFromAdmin(data) {
+    state.settingsDraft = {
+      event_title: data.settings.event_title,
+      admin_pin: data.settings.admin_pin || "0000",
+      teams: data.teams.map((t) => ({ id: t.id, name: t.name, color: t.color })),
+      booths: data.booths.map((b) => ({
+        id: b.id,
+        name: b.name,
+        location: b.location,
+        pin: b.pin || "",
+      })),
+    };
+  }
+
+  async function refreshCurrentView(resetDrafts = false) {
+    try {
+      await loadPublicState();
+      if (state.route === "booth" && state.boothToken) {
+        await loadBoothState();
+      } else if (state.route === "admin" && state.adminToken) {
+        await loadAdminData(resetDrafts);
+      }
+      render();
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  // ---------------- Realtime Sync (SSE on Local Server / Polling on Netlify / Standalone Browser Mode) ----------------
+  let sseSource = null;
+  let sseTimer = null;
+  let pollTimer = null;
+  let syncMode = window.location.protocol === "file:" ? "local" : "sse"; // "sse" | "polling" | "local"
+
+  function isEditingAdminForm() {
+    if (state.route !== "admin") return false;
+    if (state.adminTab !== "settings" && state.adminTab !== "final") return false;
+    const tag = document.activeElement?.tagName;
+    return tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA";
+  }
+
+  function startPolling(intervalMs = 2000) {
+    syncMode = "polling";
+    state.sseConnected = true;
+    updateConnectionBadge();
+    if (pollTimer) clearInterval(pollTimer);
+    pollTimer = setInterval(() => {
+      if (document.visibilityState === "hidden") return;
+      if (isEditingAdminForm() || state.busy) return;
+      refreshCurrentView(false);
+    }, intervalMs);
+  }
+
+  function enableStandaloneMode() {
+    syncMode = "local";
+    state.sseConnected = true;
+    updateConnectionBadge();
+    window.addEventListener("storage", (e) => {
+      if (e.key === LOCAL_STORAGE_KEY && !isEditingAdminForm()) {
+        refreshCurrentView(false);
+      }
+    });
+  }
+
+  async function initRealtimeSync() {
+    if (window.location.protocol === "file:") {
+      enableStandaloneMode();
+      await refreshCurrentView(true);
+      return;
+    }
+    try {
+      const resp = await fetch("/api/health", { cache: "no-store" });
+      if (!resp.ok) throw new Error("No backend API");
+      const health = await resp.json();
+      if (health && health.platform === "netlify") {
+        startPolling(2000);
+        await refreshCurrentView(true);
+        return;
+      }
+      connectSSE();
+      await refreshCurrentView(true);
+    } catch (_) {
+      // Fallback gracefully when opened as static-only files without a backend API
+      enableStandaloneMode();
+      await refreshCurrentView(true);
+    }
+  }
+
+  function connectSSE() {
+    if (syncMode !== "sse") return;
+    if (sseSource) {
+      sseSource.close();
+      sseSource = null;
+    }
+    sseSource = new EventSource("/api/events");
+    sseSource.onopen = () => {
+      state.sseConnected = true;
+      updateConnectionBadge();
+    };
+    sseSource.onmessage = (evt) => {
+      try {
+        const msg = JSON.parse(evt.data);
+        if (msg.type === "update" && !isEditingAdminForm()) {
+          refreshCurrentView(false);
+        }
+      } catch (_) {}
+    };
+    sseSource.onerror = () => {
+      state.sseConnected = false;
+      updateConnectionBadge();
+      if (sseSource) {
+        sseSource.close();
+        sseSource = null;
+      }
+      clearTimeout(sseTimer);
+      sseTimer = setTimeout(connectSSE, 2000);
+    };
+  }
+
+  function updateConnectionBadge() {
+    const el = document.querySelector("[data-sse-badge]");
+    if (!el) return;
+    if (syncMode === "local") {
+      el.className = "pill pill-blind";
+      el.innerHTML = `<span class="dot"></span>단독 모드 (브라우저 저장)`;
+      return;
+    }
+    if (state.sseConnected) {
+      el.className = "pill pill-live";
+      el.innerHTML = `<span class="dot"></span>${syncMode === "polling" ? "실시간 동기화" : "실시간 연결됨"}`;
+    } else {
+      el.className = "pill pill-offline";
+      el.innerHTML = `<span class="dot"></span>재연결 중...`;
+    }
+  }
+
+  // ---------------- Confetti Animation ----------------
+  const confetti = {
+    active: false,
+    rafId: null,
+    particles: [],
+    start() {
+      if (this.active) return;
+      this.active = true;
+      const canvas = document.getElementById("confetti-canvas");
+      canvas.classList.remove("hidden");
+      const ctx = canvas.getContext("2d");
+      const resize = () => {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+      };
+      resize();
+      window.addEventListener("resize", resize);
+      this._resize = resize;
+
+      const colors = ["#ef4444", "#f97316", "#eab308", "#22c55e", "#3b82f6", "#8b5cf6", "#f472b6", "#fde047"];
+      this.particles = Array.from({ length: 130 }, () => ({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height - canvas.height,
+        w: 7 + Math.random() * 7,
+        h: 10 + Math.random() * 8,
+        vx: (Math.random() - 0.5) * 3.2,
+        vy: 2.2 + Math.random() * 3.8,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 0.16,
+        color: colors[Math.floor(Math.random() * colors.length)],
+      }));
+
+      const tick = () => {
+        if (!this.active) return;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        for (const p of this.particles) {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.rot += p.vrot;
+          if (p.y > canvas.height + 20) {
+            p.y = -20;
+            p.x = Math.random() * canvas.width;
+          }
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+          ctx.restore();
+        }
+        this.rafId = requestAnimationFrame(tick);
+      };
+      tick();
+    },
+    stop() {
+      if (!this.active) return;
+      this.active = false;
+      if (this.rafId) cancelAnimationFrame(this.rafId);
+      if (this._resize) window.removeEventListener("resize", this._resize);
+      const canvas = document.getElementById("confetti-canvas");
+      canvas.classList.add("hidden");
+    },
+  };
+
+  // ---------------- Shared Components ----------------
+  function renderStatusPills(settings) {
+    if (!settings) return "";
+    return `
+      <div class="status-pills">
+        <span data-sse-badge class="pill ${state.sseConnected ? "pill-live" : "pill-offline"}">
+          <span class="dot"></span>${state.sseConnected ? "실시간 연결됨" : "연결 중..."}
+        </span>
+        <span class="pill ${settings.prelim_locked ? "pill-locked" : "pill-live"}">
+          ${settings.prelim_locked ? "예선 마감됨" : "예선 진행 중"}
+        </span>
+        ${settings.blind_mode ? `<span class="pill pill-blind">🔒 블라인드 모드</span>` : ""}
+        ${settings.winner_announced ? `<span class="pill pill-winner">🏆 최종 우승 발표</span>` : ""}
+      </div>
+    `;
+  }
+
+  // ---------------- View: Home ----------------
+  function renderHome() {
+    const pub = state.publicState;
+    if (!pub) return `<div class="container"><div class="card">데이터를 불러오는 중...</div></div>`;
+    const { settings, booths, standings } = pub;
+
+    const boothOptions = booths
+      .map((b) => `<option value="${b.id}" ${b.id === state.boothId ? "selected" : ""}>${esc(b.name)} (${esc(b.location)})</option>`)
+      .join("");
+
+    const standingsRows = standings
+      .map((st) => {
+        const blind = settings.blind_mode;
+        return `
+          <tr>
+            <td class="center"><strong>${blind ? "?" : `${st.rank}위`}</strong></td>
+            <td>
+              <span class="team-badge">
+                <span class="team-dot" style="background:${esc(st.color)}"></span>
+                ${esc(st.name)}
+              </span>
+            </td>
+            <td class="num">${blind ? "???" : `${st.match_points}점 (${st.match_wins}승)`}</td>
+            <td class="num">${blind ? "???" : `${st.mission_points}점`}</td>
+            <td class="num">${blind ? "???" : `${st.final_points}점`}</td>
+            <td class="num"><strong>${blind ? "???" : `${st.total_points}점`}</strong></td>
+          </tr>
+        `;
+      })
+      .join("");
+
+    return `
+      <div class="container">
+        <div class="hero">
+          <h1>${esc(settings.event_title)}</h1>
+          <p>8개 부스 동시 점수 입력 · 실시간 집계 · 6개 조 최종 대결 통합 시스템</p>
+          ${renderStatusPills(settings)}
+        </div>
+
+        <div class="grid-3">
+          <div class="card">
+            <h2 class="card-title">👩‍🏫 선생님 (부스 입력)</h2>
+            <form id="booth-login-form">
+              <div class="form-group">
+                <label for="home-booth-select">담당 부스 선택</label>
+                <select id="home-booth-select" required>${boothOptions}</select>
+              </div>
+              <div class="form-group">
+                <label for="home-booth-pin">부스 PIN (기본: 1001~1008)</label>
+                <input id="home-booth-pin" type="password" inputmode="numeric" maxlength="10" placeholder="4자리 PIN 입력" required />
+              </div>
+              <button type="submit" class="btn btn-primary btn-block">부스 입력 시작</button>
+            </form>
+            ${state.boothToken ? `<button id="resume-booth-btn" class="btn btn-outline btn-block" style="margin-top:8px;">이전 로그인 부스로 바로 이동</button>` : ""}
+          </div>
+
+          <div class="card">
+            <h2 class="card-title">🎛️ 관리자 (본부)</h2>
+            <form id="admin-login-form">
+              <div class="form-group">
+                <label for="home-admin-pin">관리자 PIN (기본: 0000)</label>
+                <input id="home-admin-pin" type="password" inputmode="numeric" maxlength="12" placeholder="본부 PIN 입력" required />
+              </div>
+              <button type="submit" class="btn btn-dark btn-block">본부 대시보드 입장</button>
+            </form>
+            ${state.adminToken ? `<button id="resume-admin-btn" class="btn btn-outline btn-block" style="margin-top:8px;">관리자 대시보드 바로 이동</button>` : ""}
+          </div>
+
+          <div class="card" style="display:flex; flex-direction:column; justify-content:space-between;">
+            <div>
+              <h2 class="card-title">📺 실시간 전광판</h2>
+              <p style="margin:0 0 14px; color:var(--text-muted); font-size:0.9rem;">
+                빔프로젝터·TV 전용 와이드 화면입니다. 새로고침 없이 1초 내 자동 반영되며 블라인드 모드와 우승 축포를 지원합니다.
+              </p>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:8px;">
+              <a href="#board" class="btn btn-success btn-block">실시간 전광판 열기</a>
+              <a href="#board" target="_blank" rel="noopener" class="btn btn-outline btn-block">새 탭에서 전광판 열기 ↗</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>📊 6개 조 실시간 순위</span>
+            ${settings.blind_mode ? `<span class="pill pill-blind">블라인드 모드 적용 중</span>` : ""}
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th class="center">순위</th>
+                  <th>조</th>
+                  <th class="num">대결 점수</th>
+                  <th class="num">미션 점수</th>
+                  <th class="num">최종 게임</th>
+                  <th class="num">총점</th>
+                </tr>
+              </thead>
+              <tbody>${standingsRows}</tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  // ---------------- View: Teacher Booth ----------------
+  function renderBooth() {
+    if (!state.boothToken || !state.boothState) {
+      return `
+        <div class="container-narrow">
+          <div class="card">
+            <h2 class="card-title">부스 인증이 필요합니다</h2>
+            <p style="color:var(--text-muted); margin-top:0;">홈 화면에서 담당 부스와 PIN을 입력해 로그인해 주세요.</p>
+            <a href="#home" class="btn btn-primary btn-block">홈으로 돌아가기</a>
+          </div>
+        </div>
+      `;
+    }
+
+    const bs = state.boothState;
+    const locked = bs.prelim_locked;
+    const teamMap = Object.fromEntries(bs.teams.map((t) => [t.id, t]));
+
+    let tabBody = "";
+    if (state.boothTab === "match") {
+      const teamA = state.matchTeamA ? teamMap[state.matchTeamA] : null;
+      const teamB = state.matchTeamB ? teamMap[state.matchTeamB] : null;
+      const bothReady = Boolean(teamA && teamB && teamA.id !== teamB.id);
+
+      const pickButtons = bs.teams
+        .map((t) => {
+          const isA = state.matchTeamA === t.id;
+          const isB = state.matchTeamB === t.id;
+          const selected = isA || isB;
+          const tag = isA ? "A팀" : isB ? "B팀" : "선택";
+          const style = selected
+            ? `background:${esc(t.color)}; border-color:${esc(t.color)}; color:#fff;`
+            : `border-color:${esc(t.color)}55;`;
+          return `
+            <button type="button" class="team-pick-btn ${selected ? "selected" : ""}" data-pick-team="${t.id}" style="${style}" ${locked ? "disabled" : ""}>
+              <span style="font-size:0.75rem; opacity:0.85;">${tag}</span>
+              <span>${esc(t.name)}</span>
+            </button>
+          `;
+        })
+        .join("");
+
+      tabBody = `
+        <div class="card">
+          <div class="card-title">
+            <span>1. 대결할 두 조를 탭하세요</span>
+            ${(teamA || teamB) ? `<button type="button" id="clear-match-pick" class="btn btn-outline btn-sm">선택 초기화</button>` : ""}
+          </div>
+          <div class="team-grid-6">${pickButtons}</div>
+
+          <div class="vs-box">
+            ${teamA ? `<span class="vs-pill" style="background:${esc(teamA.color)}">${esc(teamA.name)}</span>` : `<span class="vs-empty">A팀 선택</span>`}
+            <span>VS</span>
+            ${teamB ? `<span class="vs-pill" style="background:${esc(teamB.color)}">${esc(teamB.name)}</span>` : `<span class="vs-empty">B팀 선택</span>`}
+          </div>
+
+          <div class="card-title" style="margin-top:6px;">2. 승리 조를 1탭으로 판정</div>
+          <div class="result-actions">
+            <button type="button" class="btn btn-lg" data-match-result="A"
+              style="background:${teamA ? esc(teamA.color) : "#94a3b8"}; color:#fff;"
+              ${!bothReady || locked || state.busy ? "disabled" : ""}>
+              ${teamA ? `${esc(teamA.name)} 승 (+1)` : "A팀 승"}
+            </button>
+            <button type="button" class="btn btn-outline btn-lg" data-match-result="DRAW"
+              ${!bothReady || locked || state.busy ? "disabled" : ""}>
+              무승부 (0)
+            </button>
+            <button type="button" class="btn btn-lg" data-match-result="B"
+              style="background:${teamB ? esc(teamB.color) : "#94a3b8"}; color:#fff;"
+              ${!bothReady || locked || state.busy ? "disabled" : ""}>
+              ${teamB ? `${esc(teamB.name)} 승 (+1)` : "B팀 승"}
+            </button>
+          </div>
+        </div>
+      `;
+    } else if (state.boothTab === "mission") {
+      const cards = bs.teams
+        .map((t) => {
+          const count = Number(bs.mission_counts[String(t.id)] || 0);
+          return `
+            <div class="mission-card" style="--team-color:${esc(t.color)}">
+              <div class="mission-header">
+                <span class="team-badge" style="font-size:1.08rem;">
+                  <span class="team-dot" style="background:${esc(t.color)}"></span>
+                  ${esc(t.name)}
+                </span>
+                <span class="mission-count">${count}</span>
+              </div>
+              <div class="mission-btns">
+                <button type="button" class="btn btn-outline btn-lg" data-mission-team="${t.id}" data-mission-delta="-1"
+                  ${locked || count <= 0 || state.busy ? "disabled" : ""}>-1</button>
+                <button type="button" class="btn btn-lg" data-mission-team="${t.id}" data-mission-delta="1"
+                  style="background:${esc(t.color)}; color:#fff;"
+                  ${locked || state.busy ? "disabled" : ""}>+1 미션 성공</button>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+
+      tabBody = `<div class="mission-grid">${cards}</div>`;
+    } else {
+      const rows = bs.recent_records.length
+        ? bs.recent_records
+            .map(
+              (r) => `
+                <div class="record-item">
+                  <div>
+                    <div style="font-weight:700;">${esc(r.summary)}</div>
+                    <div class="record-meta">${esc(r.created_at)} · ${r.record_type === "match" ? "조별 대결" : "부스 미션"}</div>
+                  </div>
+                  <button type="button" class="btn btn-danger btn-sm"
+                    data-booth-undo-type="${esc(r.record_type)}" data-booth-undo-id="${r.id}"
+                    ${locked || state.busy ? "disabled" : ""}>취소(Undo)</button>
+                </div>
+              `
+            )
+            .join("")
+        : `<div style="text-align:center; padding:24px; color:var(--text-muted);">아직 이 부스에 입력된 기록이 없습니다.</div>`;
+
+      tabBody = `
+        <div class="card">
+          <div class="card-title">우리 부스 최근 입력 기록 (${bs.recent_records.length}건)</div>
+          <div class="record-list">${rows}</div>
+        </div>
+      `;
+    }
+
+    return `
+      <div class="topbar">
+        <div class="topbar-inner">
+          <div class="brand">
+            <span>📍 ${esc(bs.booth.name)}</span>
+            <span style="font-weight:600; color:var(--text-muted); font-size:0.88rem;">${esc(bs.booth.location)}</span>
+          </div>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <span data-sse-badge class="pill ${state.sseConnected ? "pill-live" : "pill-offline"}">
+              <span class="dot"></span>${state.sseConnected ? "실시간" : "재연결"}
+            </span>
+            <a href="#home" class="btn btn-outline btn-sm">홈</a>
+            <button type="button" id="booth-logout-btn" class="btn btn-outline btn-sm">로그아웃</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="container-narrow">
+        ${locked ? `<div class="banner banner-danger">🔒 본부에서 예선을 마감하여 현재 점수 입력 및 취소가 잠겨 있습니다.</div>` : ""}
+
+        <div class="tabs">
+          <button type="button" class="tab-btn ${state.boothTab === "match" ? "active" : ""}" data-booth-tab="match">⚔️ 조별 대결</button>
+          <button type="button" class="tab-btn ${state.boothTab === "mission" ? "active" : ""}" data-booth-tab="mission">🎯 미션 성공</button>
+          <button type="button" class="tab-btn ${state.boothTab === "history" ? "active" : ""}" data-booth-tab="history">📋 우리 부스 기록</button>
+        </div>
+
+        ${tabBody}
+      </div>
+    `;
+  }
+
+  // ---------------- View: Admin Dashboard ----------------
+  function renderAdmin() {
+    if (!state.adminToken || !state.adminData) {
+      return `
+        <div class="container-narrow">
+          <div class="card">
+            <h2 class="card-title">관리자(본부) 인증이 필요합니다</h2>
+            <p style="color:var(--text-muted); margin-top:0;">홈 화면에서 관리자 PIN으로 로그인해 주세요.</p>
+            <a href="#home" class="btn btn-dark btn-block">홈으로 돌아가기</a>
+          </div>
+        </div>
+      `;
+    }
+
+    const d = state.adminData;
+    const { settings, teams, booths, standings, booth_stats, matrix } = d;
+
+    let tabHtml = "";
+    if (state.adminTab === "overview") {
+      const boothCards = booth_stats
+        .map(
+          (b) => `
+            <div class="booth-stat-card">
+              <div class="booth-stat-title">${esc(b.name)}</div>
+              <div class="booth-stat-loc">${esc(b.location)}</div>
+              <div class="booth-stat-nums">
+                <span>대결 ${b.match_count}건</span>
+                <span>미션 ${b.mission_total_points}점</span>
+              </div>
+            </div>
+          `
+        )
+        .join("");
+
+      const matrixHeader = booths.map((b) => `<th class="center">${esc(b.name)}</th>`).join("");
+      const matrixRows = standings
+        .map((st) => {
+          const cells = booths
+            .map((b) => {
+              const c = matrix[String(st.team_id)]?.[String(b.id)] || { match_points: 0, mission_points: 0, subtotal: 0 };
+              return `<td class="center"><div style="font-weight:800;">${c.subtotal}</div><div style="font-size:0.74rem; color:var(--text-muted);">대${c.match_points}·미${c.mission_points}</div></td>`;
+            })
+            .join("");
+          return `
+            <tr>
+              <td class="center"><strong>${st.rank}위</strong></td>
+              <td>
+                <span class="team-badge">
+                  <span class="team-dot" style="background:${esc(st.color)}"></span>
+                  ${esc(st.name)}
+                </span>
+              </td>
+              ${cells}
+              <td class="num"><strong>${st.prelim_points}점</strong></td>
+              <td class="num">${st.final_points}점</td>
+              <td class="num" style="font-size:1.05rem;"><strong>${st.total_points}점</strong></td>
+            </tr>
+          `;
+        })
+        .join("");
+
+      tabHtml = `
+        <div class="card">
+          <div class="card-title">📍 8개 부스 진행 현황</div>
+          <div class="grid-4">${boothCards}</div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">📊 6개 조 × 8개 부스 상세 집계 매트릭스</div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th class="center">순위</th>
+                  <th>조</th>
+                  ${matrixHeader}
+                  <th class="num">예선 합계</th>
+                  <th class="num">최종 게임</th>
+                  <th class="num">총점</th>
+                </tr>
+              </thead>
+              <tbody>${matrixRows}</tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    } else if (state.adminTab === "final") {
+      const draft = state.finalDraft;
+      const standingByTeam = Object.fromEntries(standings.map((s) => [s.team_id, s]));
+
+      // Live preview with draft final points
+      const preview = teams.map((t) => {
+        const st = standingByTeam[t.id];
+        const row = draft.rows[t.id] || { rank: "", points: 0 };
+        const prelim = st ? st.prelim_points : 0;
+        const fpts = Number(row.points || 0);
+        return { team: t, prelim, finalRank: row.rank, finalPoints: fpts, total: prelim + fpts };
+      });
+      const sortedPreview = [...preview].sort((a, b) => b.total - a.total || b.finalPoints - a.finalPoints || a.team.id - b.team.id);
+      const previewRankMap = {};
+      let lastPts = null;
+      let curRank = 0;
+      sortedPreview.forEach((p, idx) => {
+        if (lastPts === null || p.total !== lastPts) {
+          curRank = idx + 1;
+          lastPts = p.total;
+        }
+        previewRankMap[p.team.id] = curRank;
+      });
+
+      const presetInputs = draft.preset
+        .map(
+          (val, idx) => `
+            <div>
+              <label style="font-size:0.78rem; color:var(--text-muted); font-weight:700;">${idx + 1}등 배점</label>
+              <input type="number" data-preset-idx="${idx}" value="${val}" />
+            </div>
+          `
+        )
+        .join("");
+
+      const rowsHtml = preview
+        .map((p) => {
+          const rankOptions = `<option value="">직접 입력</option>` + [1, 2, 3, 4, 5, 6]
+            .map((r) => `<option value="${r}" ${String(p.finalRank) === String(r) ? "selected" : ""}>${r}등 (${draft.preset[r - 1]}점)</option>`)
+            .join("");
+          return `
+            <tr>
+              <td>
+                <span class="team-badge">
+                  <span class="team-dot" style="background:${esc(p.team.color)}"></span>
+                  ${esc(p.team.name)}
+                </span>
+              </td>
+              <td class="num">${p.prelim}점</td>
+              <td>
+                <select data-final-rank="${p.team.id}">${rankOptions}</select>
+              </td>
+              <td>
+                <input type="number" data-final-points="${p.team.id}" value="${p.finalPoints}" style="max-width:110px;" />
+              </td>
+              <td class="num"><strong>${p.total}점</strong></td>
+              <td class="center"><strong>${previewRankMap[p.team.id]}위</strong></td>
+            </tr>
+          `;
+        })
+        .join("");
+
+      tabHtml = `
+        <div class="card">
+          <div class="card-title">⚙️ 최종 대결 순위별 기본 배점 설정 (1~6등)</div>
+          <div style="display:grid; grid-template-columns:repeat(6, minmax(0, 1fr)); gap:8px;">
+            ${presetInputs}
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">🏆 최종 6개 조 전원 대결 순위 및 점수 입력</div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>조</th>
+                  <th class="num">예선 점수</th>
+                  <th>최종 대결 순위</th>
+                  <th>최종 게임 점수 (직접 수정 가능)</th>
+                  <th class="num">예상 총점</th>
+                  <th class="center">예상 순위</th>
+                </tr>
+              </thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>
+          <div style="display:flex; flex-wrap:wrap; gap:10px; margin-top:16px;">
+            <button type="button" id="save-final-btn" class="btn btn-primary">최종 점수 저장</button>
+            <button type="button" id="announce-winner-btn" class="btn btn-warning">🎉 저장 + 전광판 최종 우승 발표</button>
+            ${settings.winner_announced ? `<button type="button" id="hide-winner-btn" class="btn btn-outline">우승 발표 배너 내리기</button>` : ""}
+          </div>
+        </div>
+      `;
+    } else if (state.adminTab === "logs") {
+      const boothFilterOpts = `<option value="all">전체 부스</option>` + booths
+        .map((b) => `<option value="${b.id}" ${String(state.adminBoothFilter) === String(b.id) ? "selected" : ""}>${esc(b.name)}</option>`)
+        .join("");
+
+      const filteredRecords = d.records.filter(
+        (r) => state.adminBoothFilter === "all" || String(r.booth_id) === String(state.adminBoothFilter)
+      );
+
+      const recordsHtml = filteredRecords.length
+        ? filteredRecords
+            .map(
+              (r) => `
+                <div class="record-item">
+                  <div>
+                    <div style="font-weight:700;">${esc(r.summary)}</div>
+                    <div class="record-meta">${esc(r.created_at)} · ${r.record_type === "match" ? "조별 대결" : "부스 미션"} (#${r.id})</div>
+                  </div>
+                  <button type="button" class="btn btn-danger btn-sm"
+                    data-admin-del-type="${esc(r.record_type)}" data-admin-del-id="${r.id}">관리자 삭제</button>
+                </div>
+              `
+            )
+            .join("")
+        : `<div style="text-align:center; padding:24px; color:var(--text-muted);">표시할 점수 기록이 없습니다.</div>`;
+
+      const auditHtml = d.audit_logs.length
+        ? d.audit_logs
+            .map(
+              (a) => `
+                <div class="record-item">
+                  <div>
+                    <div style="font-weight:700;">[${esc(a.actor_name)}] ${esc(a.summary)}</div>
+                    <div class="record-meta">${esc(a.created_at)} · ${esc(a.action)}</div>
+                  </div>
+                </div>
+              `
+            )
+            .join("")
+        : `<div style="text-align:center; padding:24px; color:var(--text-muted);">변경 이력이 없습니다.</div>`;
+
+      tabHtml = `
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+            <div style="display:flex; gap:8px;">
+              <button type="button" class="btn btn-sm ${state.adminLogSubtab === "records" ? "btn-dark" : "btn-outline"}" data-log-subtab="records">전체 점수 기록 (${d.records.length})</button>
+              <button type="button" class="btn btn-sm ${state.adminLogSubtab === "audit" ? "btn-dark" : "btn-outline"}" data-log-subtab="audit">변경 이력 Audit Log (${d.audit_logs.length})</button>
+            </div>
+            ${state.adminLogSubtab === "records" ? `<select id="admin-booth-filter" style="max-width:200px;">${boothFilterOpts}</select>` : ""}
+          </div>
+          <div class="record-list">
+            ${state.adminLogSubtab === "records" ? recordsHtml : auditHtml}
+          </div>
+        </div>
+      `;
+    } else if (state.adminTab === "settings") {
+      const sd = state.settingsDraft;
+      const teamRows = sd.teams
+        .map(
+          (t, i) => `
+            <div style="display:grid; grid-template-columns:56px 1fr 76px; gap:8px; align-items:center; margin-bottom:8px;">
+              <strong>${t.id}번 조</strong>
+              <input type="text" data-set-team-name="${i}" value="${esc(t.name)}" />
+              <input type="color" data-set-team-color="${i}" value="${esc(t.color)}" style="height:40px; padding:2px; cursor:pointer;" />
+            </div>
+          `
+        )
+        .join("");
+
+      const boothRows = sd.booths
+        .map(
+          (b, i) => `
+            <div style="display:grid; grid-template-columns:58px 1fr 1fr 110px; gap:8px; align-items:center; margin-bottom:8px;">
+              <strong>#${b.id}</strong>
+              <input type="text" data-set-booth-name="${i}" value="${esc(b.name)}" placeholder="부스 이름" />
+              <input type="text" data-set-booth-loc="${i}" value="${esc(b.location)}" placeholder="장소" />
+              <input type="text" data-set-booth-pin="${i}" value="${esc(b.pin)}" placeholder="4자리 PIN" maxlength="10" />
+            </div>
+          `
+        )
+        .join("");
+
+      tabHtml = `
+        <div class="card">
+          <div class="card-title">⚙️ 기본 행사 설정</div>
+          <div class="grid-2">
+            <div class="form-group">
+              <label>행사 제목</label>
+              <input type="text" id="set-event-title" value="${esc(sd.event_title)}" />
+            </div>
+            <div class="form-group">
+              <label>관리자(본부) PIN</label>
+              <input type="text" id="set-admin-pin" value="${esc(sd.admin_pin)}" maxlength="12" />
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-title">🎨 6개 조 이름 및 색상</div>
+            ${teamRows}
+          </div>
+          <div class="card">
+            <div class="card-title">📍 8개 부스 이름 · 장소 · PIN</div>
+            ${boothRows}
+          </div>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:12px;">
+          <button type="button" id="save-settings-btn" class="btn btn-primary btn-lg">설정 저장</button>
+          <button type="button" id="reset-all-btn" class="btn btn-danger">⚠️ 대회 점수 전체 초기화</button>
+        </div>
+      `;
+    }
+
+    return `
+      <div class="topbar">
+        <div class="topbar-inner">
+          <div class="brand">🎛️ 관리자(본부) 대시보드</div>
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            ${renderStatusPills(settings)}
+            <a href="#home" class="btn btn-outline btn-sm">홈</a>
+            <button type="button" id="admin-logout-btn" class="btn btn-outline btn-sm">로그아웃</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="container-wide">
+        <div class="admin-controls-bar">
+          <button type="button" id="toggle-prelim-btn" class="btn ${settings.prelim_locked ? "btn-danger" : "btn-outline"}">
+            ${settings.prelim_locked ? "🔓 예선 마감 해제" : "🔒 예선 마감하기"}
+          </button>
+          <button type="button" id="toggle-blind-btn" class="btn ${settings.blind_mode ? "btn-primary" : "btn-outline"}">
+            ${settings.blind_mode ? "👁️ 전광판 블라인드 해제" : "🙈 전광판 블라인드 ON"}
+          </button>
+          ${syncMode === "local"
+            ? `<button type="button" id="local-csv-btn" class="btn btn-success">📥 엑셀(CSV) 다운로드</button>`
+            : `<a href="/api/admin/export.csv?token=${encodeURIComponent(state.adminToken)}" class="btn btn-success">📥 엑셀(CSV) 다운로드</a>`}
+          <a href="#board" target="_blank" rel="noopener" class="btn btn-dark">
+            📺 실시간 전광판 열기 ↗
+          </a>
+        </div>
+
+        <div class="tabs">
+          <button type="button" class="tab-btn ${state.adminTab === "overview" ? "active" : ""}" data-admin-tab="overview">통합 현황판</button>
+          <button type="button" class="tab-btn ${state.adminTab === "final" ? "active" : ""}" data-admin-tab="final">최종 6조 대결</button>
+          <button type="button" class="tab-btn ${state.adminTab === "logs" ? "active" : ""}" data-admin-tab="logs">전체 기록 & 변경 이력</button>
+          <button type="button" class="tab-btn ${state.adminTab === "settings" ? "active" : ""}" data-admin-tab="settings">설정</button>
+        </div>
+
+        ${tabHtml}
+      </div>
+    `;
+  }
+
+  // ---------------- View: Live Scoreboard (#board) ----------------
+  function renderBoard() {
+    const pub = state.publicState;
+    if (!pub) return `<div class="board-shell"><h2>전광판 데이터를 불러오는 중...</h2></div>`;
+    const { settings, standings, winners } = pub;
+    const blind = settings.blind_mode;
+    const maxPoints = Math.max(1, ...standings.map((s) => Number(s.total_points || 0)));
+
+    let bannerHtml = "";
+    if (blind) {
+      bannerHtml = `<div class="board-blind-banner">🔒 블라인드 모드 진행 중 · 최종 발표 시 점수와 순위가 공개됩니다!</div>`;
+    } else if (settings.winner_announced && winners.length > 0) {
+      const names = winners.map((w) => w.name).join(" · ");
+      const topScore = winners[0].total_points;
+      bannerHtml = `
+        <div class="board-winner-banner">
+          <h2>🏆 최종 우승: ${esc(names)} 🏆</h2>
+          <p>총점 ${topScore}점으로 최종 우승을 차지했습니다! 축하합니다!</p>
+        </div>
+      `;
+    }
+
+    const rowsHtml = standings
+      .map((st, idx) => {
+        const isFirst = !blind && st.rank === 1 && Number(st.total_points || 0) > 0;
+        const pct = blind
+          ? 38 + ((idx * 11) % 25)
+          : Math.max(8, Math.round((Number(st.total_points || 0) / maxPoints) * 100));
+        const breakdown = blind
+          ? "???"
+          : `대결 ${st.match_points} · 미션 ${st.mission_points} · 최종 ${st.final_points}`;
+        return `
+          <div class="board-row ${isFirst ? "rank-1" : ""}">
+            <div class="board-rank">${blind ? "?" : `${st.rank}위`}</div>
+            <div class="board-team">
+              <span class="team-dot" style="width:18px; height:18px; background:${esc(st.color)}"></span>
+              <span>${esc(st.name)}</span>
+            </div>
+            <div class="board-bar-track">
+              <div class="board-bar-fill" style="width:${pct}%; background:${esc(st.color)};">
+                ${blind ? "???" : `${st.total_points}점`}
+              </div>
+            </div>
+            <div>
+              <div class="board-score">${blind ? "???" : `${st.total_points}점`}</div>
+              <div class="board-sub">${breakdown}</div>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+
+    return `
+      <div class="board-shell">
+        <div class="board-header">
+          <div>
+            <h1 class="board-title">${esc(settings.event_title)}</h1>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            ${renderStatusPills(settings)}
+            <button type="button" id="board-fullscreen-btn" class="btn btn-outline btn-sm" style="background:rgba(255,255,255,0.1); color:#fff; border-color:rgba(255,255,255,0.2);">전체화면</button>
+            <a href="#home" class="btn btn-outline btn-sm" style="background:rgba(255,255,255,0.1); color:#fff; border-color:rgba(255,255,255,0.2);">홈</a>
+          </div>
+        </div>
+
+        ${bannerHtml}
+
+        <div class="board-bars">${rowsHtml}</div>
+      </div>
+    `;
+  }
+
+  // ---------------- Main Render & Event Binding ----------------
+  function render() {
+    const app = document.getElementById("app");
+    if (state.route === "board") {
+      app.innerHTML = renderBoard();
+      const shouldCelebrate = Boolean(
+        state.publicState?.settings?.winner_announced && !state.publicState?.settings?.blind_mode
+      );
+      if (shouldCelebrate) confetti.start();
+      else confetti.stop();
+    } else {
+      confetti.stop();
+      if (state.route === "booth") app.innerHTML = renderBooth();
+      else if (state.route === "admin") app.innerHTML = renderAdmin();
+      else app.innerHTML = renderHome();
+    }
+    bindEvents();
+  }
+
+  function bindEvents() {
+    // Home logins
+    const boothForm = document.getElementById("booth-login-form");
+    if (boothForm) {
+      boothForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const boothId = Number(document.getElementById("home-booth-select").value);
+        const pin = document.getElementById("home-booth-pin").value.trim();
+        try {
+          const res = await apiFetch("/api/auth/booth", { method: "POST", body: { booth_id: boothId, pin } });
+          state.boothToken = res.token;
+          state.boothId = res.booth.id;
+          localStorage.setItem("boothToken", res.token);
+          localStorage.setItem("boothId", String(res.booth.id));
+          showToast(`${res.booth.name} 로그인 성공`, "success");
+          navigate("booth");
+        } catch (err) {
+          showToast(err.message, "error");
+        }
+      });
+    }
+
+    const adminForm = document.getElementById("admin-login-form");
+    if (adminForm) {
+      adminForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const pin = document.getElementById("home-admin-pin").value.trim();
+        try {
+          const res = await apiFetch("/api/auth/admin", { method: "POST", body: { pin } });
+          state.adminToken = res.token;
+          localStorage.setItem("adminToken", res.token);
+          state.finalDraft = null;
+          state.settingsDraft = null;
+          showToast("관리자(본부) 로그인 성공", "success");
+          navigate("admin");
+        } catch (err) {
+          showToast(err.message, "error");
+        }
+      });
+    }
+
+    const resumeBooth = document.getElementById("resume-booth-btn");
+    if (resumeBooth) resumeBooth.addEventListener("click", () => navigate("booth"));
+
+    const resumeAdmin = document.getElementById("resume-admin-btn");
+    if (resumeAdmin) resumeAdmin.addEventListener("click", () => navigate("admin"));
+
+    // Booth events
+    document.querySelectorAll("[data-booth-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.boothTab = btn.dataset.boothTab;
+        render();
+      });
+    });
+
+    const boothLogout = document.getElementById("booth-logout-btn");
+    if (boothLogout) {
+      boothLogout.addEventListener("click", () => {
+        state.boothToken = "";
+        state.boothState = null;
+        localStorage.removeItem("boothToken");
+        navigate("home");
+      });
+    }
+
+    document.querySelectorAll("[data-pick-team]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const tid = Number(btn.dataset.pickTeam);
+        if (state.matchTeamA === tid) {
+          state.matchTeamA = null;
+        } else if (state.matchTeamB === tid) {
+          state.matchTeamB = null;
+        } else if (!state.matchTeamA) {
+          state.matchTeamA = tid;
+        } else if (!state.matchTeamB) {
+          state.matchTeamB = tid;
+        } else {
+          state.matchTeamA = tid;
+          state.matchTeamB = null;
+        }
+        render();
+      });
+    });
+
+    const clearPick = document.getElementById("clear-match-pick");
+    if (clearPick) {
+      clearPick.addEventListener("click", () => {
+        state.matchTeamA = null;
+        state.matchTeamB = null;
+        render();
+      });
+    }
+
+    document.querySelectorAll("[data-match-result]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        if (state.busy || !state.matchTeamA || !state.matchTeamB) return;
+        state.busy = true;
+        try {
+          const res = await apiFetch(
+            "/api/booth/match",
+            {
+              method: "POST",
+              body: {
+                team_a_id: state.matchTeamA,
+                team_b_id: state.matchTeamB,
+                result: btn.dataset.matchResult,
+              },
+            },
+            "booth"
+          );
+          state.boothState = res.booth_state;
+          state.matchTeamA = null;
+          state.matchTeamB = null;
+          showToast(res.record.summary, "success");
+        } catch (err) {
+          showToast(err.message, "error");
+        } finally {
+          state.busy = false;
+          render();
+        }
+      });
+    });
+
+    document.querySelectorAll("[data-mission-team]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        if (state.busy) return;
+        state.busy = true;
+        try {
+          const res = await apiFetch(
+            "/api/booth/mission",
+            {
+              method: "POST",
+              body: {
+                team_id: Number(btn.dataset.missionTeam),
+                delta: Number(btn.dataset.missionDelta),
+              },
+            },
+            "booth"
+          );
+          state.boothState = res.booth_state;
+          showToast(res.record.summary, "success", 1600);
+        } catch (err) {
+          showToast(err.message, "error");
+        } finally {
+          state.busy = false;
+          render();
+        }
+      });
+    });
+
+    document.querySelectorAll("[data-booth-undo-id]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        if (state.busy) return;
+        if (!confirm("이 입력 기록을 취소(삭제)하시겠습니까?")) return;
+        state.busy = true;
+        try {
+          const res = await apiFetch(
+            "/api/booth/undo",
+            {
+              method: "POST",
+              body: {
+                record_type: btn.dataset.boothUndoType,
+                record_id: Number(btn.dataset.boothUndoId),
+              },
+            },
+            "booth"
+          );
+          state.boothState = res.booth_state;
+          showToast("기록이 취소되었습니다.", "success");
+        } catch (err) {
+          showToast(err.message, "error");
+        } finally {
+          state.busy = false;
+          render();
+        }
+      });
+    });
+
+    // Admin events
+    const adminLogout = document.getElementById("admin-logout-btn");
+    if (adminLogout) {
+      adminLogout.addEventListener("click", () => {
+        state.adminToken = "";
+        state.adminData = null;
+        localStorage.removeItem("adminToken");
+        navigate("home");
+      });
+    }
+
+    document.querySelectorAll("[data-admin-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.adminTab = btn.dataset.adminTab;
+        if (state.adminTab === "final" && state.adminData) {
+          syncFinalDraftFromAdmin(state.adminData);
+        } else if (state.adminTab === "settings" && state.adminData) {
+          syncSettingsDraftFromAdmin(state.adminData);
+        }
+        render();
+      });
+    });
+
+    const togglePrelim = document.getElementById("toggle-prelim-btn");
+    if (togglePrelim) {
+      togglePrelim.addEventListener("click", async () => {
+        const nextVal = !state.adminData.settings.prelim_locked;
+        try {
+          await apiFetch("/api/admin/controls", { method: "POST", body: { prelim_locked: nextVal } }, "admin");
+          showToast(nextVal ? "예선이 마감되었습니다." : "예선 마감이 해제되었습니다.", "success");
+          await refreshCurrentView(false);
+        } catch (err) {
+          showToast(err.message, "error");
+        }
+      });
+    }
+
+    const toggleBlind = document.getElementById("toggle-blind-btn");
+    if (toggleBlind) {
+      toggleBlind.addEventListener("click", async () => {
+        const nextVal = !state.adminData.settings.blind_mode;
+        try {
+          await apiFetch("/api/admin/controls", { method: "POST", body: { blind_mode: nextVal } }, "admin");
+          showToast(nextVal ? "전광판 블라인드 모드가 켜졌습니다." : "블라인드 모드가 해제되었습니다.", "success");
+          await refreshCurrentView(false);
+        } catch (err) {
+          showToast(err.message, "error");
+        }
+      });
+    }
+
+    const localCsvBtn = document.getElementById("local-csv-btn");
+    if (localCsvBtn) {
+      localCsvBtn.addEventListener("click", () => downloadLocalCsv());
+    }
+
+    // Final scores draft handlers
+    document.querySelectorAll("[data-preset-idx]").forEach((inp) => {
+      inp.addEventListener("input", () => {
+        const idx = Number(inp.dataset.presetIdx);
+        state.finalDraft.preset[idx] = Number(inp.value || 0);
+        // Update rows that currently use that rank
+        for (const tid of Object.keys(state.finalDraft.rows)) {
+          if (String(state.finalDraft.rows[tid].rank) === String(idx + 1)) {
+            state.finalDraft.rows[tid].points = state.finalDraft.preset[idx];
+          }
+        }
+        render();
+      });
+    });
+
+    document.querySelectorAll("[data-final-rank]").forEach((sel) => {
+      sel.addEventListener("change", () => {
+        const tid = Number(sel.dataset.finalRank);
+        const rankVal = sel.value;
+        state.finalDraft.rows[tid].rank = rankVal;
+        if (rankVal) {
+          state.finalDraft.rows[tid].points = state.finalDraft.preset[Number(rankVal) - 1] ?? 0;
+        }
+        render();
+      });
+    });
+
+    document.querySelectorAll("[data-final-points]").forEach((inp) => {
+      inp.addEventListener("input", () => {
+        const tid = Number(inp.dataset.finalPoints);
+        state.finalDraft.rows[tid].points = Number(inp.value || 0);
+      });
+      inp.addEventListener("change", () => render());
+    });
+
+    async function submitFinalScores(announceWinner) {
+      const scores = Object.entries(state.finalDraft.rows).map(([tid, r]) => ({
+        team_id: Number(tid),
+        rank: r.rank === "" ? null : Number(r.rank),
+        points: Number(r.points || 0),
+      }));
+      try {
+        await apiFetch(
+          "/api/admin/final-scores",
+          {
+            method: "POST",
+            body: {
+              scores,
+              preset: state.finalDraft.preset,
+              announce_winner: announceWinner,
+            },
+          },
+          "admin"
+        );
+        showToast(
+          announceWinner ? "최종 점수가 반영되고 전광판에 우승이 발표되었습니다!" : "최종 6조 대결 점수가 저장되었습니다.",
+          "success"
+        );
+        await refreshCurrentView(true);
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    }
+
+    const saveFinalBtn = document.getElementById("save-final-btn");
+    if (saveFinalBtn) saveFinalBtn.addEventListener("click", () => submitFinalScores(false));
+
+    const announceBtn = document.getElementById("announce-winner-btn");
+    if (announceBtn) {
+      announceBtn.addEventListener("click", () => {
+        if (!confirm("최종 점수를 저장하고 전광판에 최종 우승을 발표할까요? (블라인드 모드는 자동 해제됩니다)")) return;
+        submitFinalScores(true);
+      });
+    }
+
+    const hideWinnerBtn = document.getElementById("hide-winner-btn");
+    if (hideWinnerBtn) {
+      hideWinnerBtn.addEventListener("click", async () => {
+        await apiFetch("/api/admin/controls", { method: "POST", body: { winner_announced: false } }, "admin");
+        showToast("우승 발표 배너를 내렸습니다.", "info");
+        await refreshCurrentView(false);
+      });
+    }
+
+    // Logs & Audit
+    document.querySelectorAll("[data-log-subtab]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.adminLogSubtab = btn.dataset.logSubtab;
+        render();
+      });
+    });
+
+    const filterSel = document.getElementById("admin-booth-filter");
+    if (filterSel) {
+      filterSel.addEventListener("change", () => {
+        state.adminBoothFilter = filterSel.value;
+        render();
+      });
+    }
+
+    document.querySelectorAll("[data-admin-del-id]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        if (!confirm("관리자 권한으로 이 점수 기록을 삭제하시겠습니까?")) return;
+        try {
+          await apiFetch(
+            `/api/admin/records/${btn.dataset.adminDelType}/${btn.dataset.adminDelId}`,
+            { method: "DELETE" },
+            "admin"
+          );
+          showToast("기록이 삭제되었습니다.", "success");
+          await refreshCurrentView(false);
+        } catch (err) {
+          showToast(err.message, "error");
+        }
+      });
+    });
+
+    // Settings draft handlers
+    const setTitle = document.getElementById("set-event-title");
+    if (setTitle) setTitle.addEventListener("input", () => (state.settingsDraft.event_title = setTitle.value));
+    const setAdminPin = document.getElementById("set-admin-pin");
+    if (setAdminPin) setAdminPin.addEventListener("input", () => (state.settingsDraft.admin_pin = setAdminPin.value));
+
+    document.querySelectorAll("[data-set-team-name]").forEach((inp) => {
+      inp.addEventListener("input", () => {
+        state.settingsDraft.teams[Number(inp.dataset.setTeamName)].name = inp.value;
+      });
+    });
+    document.querySelectorAll("[data-set-team-color]").forEach((inp) => {
+      inp.addEventListener("input", () => {
+        state.settingsDraft.teams[Number(inp.dataset.setTeamColor)].color = inp.value;
+      });
+    });
+    document.querySelectorAll("[data-set-booth-name]").forEach((inp) => {
+      inp.addEventListener("input", () => {
+        state.settingsDraft.booths[Number(inp.dataset.setBoothName)].name = inp.value;
+      });
+    });
+    document.querySelectorAll("[data-set-booth-loc]").forEach((inp) => {
+      inp.addEventListener("input", () => {
+        state.settingsDraft.booths[Number(inp.dataset.setBoothLoc)].location = inp.value;
+      });
+    });
+    document.querySelectorAll("[data-set-booth-pin]").forEach((inp) => {
+      inp.addEventListener("input", () => {
+        state.settingsDraft.booths[Number(inp.dataset.setBoothPin)].pin = inp.value;
+      });
+    });
+
+    const saveSettingsBtn = document.getElementById("save-settings-btn");
+    if (saveSettingsBtn) {
+      saveSettingsBtn.addEventListener("click", async () => {
+        try {
+          await apiFetch("/api/admin/settings", { method: "PUT", body: state.settingsDraft }, "admin");
+          showToast("설정이 저장되었습니다.", "success");
+          await refreshCurrentView(true);
+        } catch (err) {
+          showToast(err.message, "error");
+        }
+      });
+    }
+
+    const resetBtn = document.getElementById("reset-all-btn");
+    if (resetBtn) {
+      resetBtn.addEventListener("click", async () => {
+        if (!confirm("정말로 모든 예선 대결/미션 기록과 최종 게임 점수를 초기화하시겠습니까?")) return;
+        const text = prompt('초기화를 진행하려면 "초기화"라고 입력하세요.');
+        if (text !== "초기화") {
+          showToast("초기화가 취소되었습니다.", "info");
+          return;
+        }
+        try {
+          await apiFetch("/api/admin/reset", { method: "POST", body: { confirm: true } }, "admin");
+          showToast("대회 점수가 전체 초기화되었습니다.", "success");
+          await refreshCurrentView(true);
+        } catch (err) {
+          showToast(err.message, "error");
+        }
+      });
+    }
+
+    // Board fullscreen
+    const fsBtn = document.getElementById("board-fullscreen-btn");
+    if (fsBtn) {
+      fsBtn.addEventListener("click", () => {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen?.().catch(() => {});
+        } else {
+          document.exitFullscreen?.().catch(() => {});
+        }
+      });
+    }
+  }
+
+  // ---------------- Init ----------------
+  window.addEventListener("hashchange", () => {
+    state.route = parseRoute();
+    refreshCurrentView(false);
+  });
+
+  initRealtimeSync();
+})();
+
+  </script>
+</body>
+</html>

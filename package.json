@@ -1,0 +1,16 @@
+{
+  "name": "realtime-booth-scoring",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "6개 조 · 8개 부스 실시간 점수 집계 웹앱 (Netlify Functions + Netlify Database)",
+  "scripts": {
+    "dev": "netlify dev",
+    "deploy": "netlify deploy",
+    "deploy:prod": "netlify deploy --prod"
+  },
+  "dependencies": {
+    "@netlify/database": "^0.1.0",
+    "@netlify/functions": "^3.1.0"
+  }
+}
