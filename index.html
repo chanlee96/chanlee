@@ -1390,7 +1390,96 @@ th {
     };
   }
 
-  async function refreshCurrentView(resetDrafts = false) {
+  let lastRenderedFingerprint = "";
+  let pendingBackgroundRender = false;
+
+  function isInputFocused() {
+    const el = document.activeElement;
+    if (!el) return false;
+    const tag = el.tagName;
+    return tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA" || el.isContentEditable;
+  }
+
+  function getViewFingerprint() {
+    if (state.route === "booth") {
+      return JSON.stringify({
+        r: "booth",
+        tab: state.boothTab,
+        a: state.matchTeamA,
+        b: state.matchTeamB,
+        s: state.boothState,
+      });
+    }
+    if (state.route === "admin") {
+      return JSON.stringify({
+        r: "admin",
+        tab: state.adminTab,
+        sub: state.adminLogSubtab,
+        flt: state.adminBoothFilter,
+        d: state.adminData,
+      });
+    }
+    return JSON.stringify({
+      r: state.route,
+      p: state.publicState,
+      bt: Boolean(state.boothToken),
+      at: Boolean(state.adminToken),
+    });
+  }
+
+  function buildHomeStandingsRows(settings, standings) {
+    return standings
+      .map((st) => {
+        const blind = settings.blind_mode;
+        return `
+          <tr>
+            <td class="center"><strong>${blind ? "?" : `${st.rank}위`}</strong></td>
+            <td>
+              <span class="team-badge">
+                <span class="team-dot" style="background:${esc(st.color)}"></span>
+                ${esc(st.name)}
+              </span>
+            </td>
+            <td class="num">${blind ? "???" : `${st.match_points}점 (${st.match_wins}승)`}</td>
+            <td class="num">${blind ? "???" : `${st.mission_points}점`}</td>
+            <td class="num">${blind ? "???" : `${st.final_points}점`}</td>
+            <td class="num"><strong>${blind ? "???" : `${st.total_points}점`}</strong></td>
+          </tr>
+        `;
+      })
+      .join("");
+  }
+
+  function patchHomeInPlace() {
+    const pub = state.publicState;
+    if (!pub) return false;
+    const standingsEl = document.querySelector("[data-home-standings]");
+    if (!standingsEl) return false;
+    const { settings, standings } = pub;
+    const titleEl = document.querySelector("[data-home-title]");
+    const statusEl = document.querySelector("[data-home-status]");
+    const blindEl = document.querySelector("[data-home-blind-badge]");
+    if (titleEl && titleEl.textContent !== settings.event_title) {
+      titleEl.textContent = settings.event_title;
+    }
+    if (statusEl) statusEl.innerHTML = renderStatusPills(settings);
+    if (blindEl) {
+      blindEl.innerHTML = settings.blind_mode
+        ? `<span class="pill pill-blind">블라인드 모드 적용 중</span>`
+        : "";
+    }
+    standingsEl.innerHTML = buildHomeStandingsRows(settings, standings);
+    lastRenderedFingerprint = getViewFingerprint();
+    return true;
+  }
+
+  function patchAdminStatusInPlace() {
+    if (!state.adminData?.settings) return;
+    const statusEl = document.querySelector("[data-admin-status]");
+    if (statusEl) statusEl.innerHTML = renderStatusPills(state.adminData.settings);
+  }
+
+  async function refreshCurrentView(resetDrafts = false, isBackground = false) {
     try {
       await loadPublicState();
       if (state.route === "booth" && state.boothToken) {
@@ -1398,6 +1487,23 @@ th {
       } else if (state.route === "admin" && state.adminToken) {
         await loadAdminData(resetDrafts);
       }
+
+      if (isBackground) {
+        const fp = getViewFingerprint();
+        if (fp === lastRenderedFingerprint) return;
+
+        // Home: always patch live standings/status in place so PIN keyboard never closes
+        if (state.route === "home" && patchHomeInPlace()) {
+          return;
+        }
+        // Any screen while keyboard/input is focused: never destroy active input
+        if (isInputFocused()) {
+          if (state.route === "admin") patchAdminStatusInPlace();
+          pendingBackgroundRender = true;
+          return;
+        }
+      }
+      pendingBackgroundRender = false;
       render();
     } catch (err) {
       console.error(err);
@@ -1410,13 +1516,6 @@ th {
   let pollTimer = null;
   let syncMode = window.location.protocol === "file:" ? "local" : "sse"; // "sse" | "polling" | "local"
 
-  function isEditingAdminForm() {
-    if (state.route !== "admin") return false;
-    if (state.adminTab !== "settings" && state.adminTab !== "final") return false;
-    const tag = document.activeElement?.tagName;
-    return tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA";
-  }
-
   function startPolling(intervalMs = 2000) {
     syncMode = "polling";
     state.sseConnected = true;
@@ -1424,8 +1523,8 @@ th {
     if (pollTimer) clearInterval(pollTimer);
     pollTimer = setInterval(() => {
       if (document.visibilityState === "hidden") return;
-      if (isEditingAdminForm() || state.busy) return;
-      refreshCurrentView(false);
+      if (state.busy) return;
+      refreshCurrentView(false, true);
     }, intervalMs);
   }
 
@@ -1434,16 +1533,26 @@ th {
     state.sseConnected = true;
     updateConnectionBadge();
     window.addEventListener("storage", (e) => {
-      if (e.key === LOCAL_STORAGE_KEY && !isEditingAdminForm()) {
-        refreshCurrentView(false);
+      if (e.key === LOCAL_STORAGE_KEY) {
+        refreshCurrentView(false, true);
       }
     });
   }
 
+  document.addEventListener("focusout", () => {
+    if (!pendingBackgroundRender) return;
+    setTimeout(() => {
+      if (pendingBackgroundRender && !isInputFocused()) {
+        pendingBackgroundRender = false;
+        render();
+      }
+    }, 120);
+  });
+
   async function initRealtimeSync() {
     if (window.location.protocol === "file:") {
       enableStandaloneMode();
-      await refreshCurrentView(true);
+      await refreshCurrentView(true, false);
       return;
     }
     try {
@@ -1452,15 +1561,15 @@ th {
       const health = await resp.json();
       if (health && health.platform === "netlify") {
         startPolling(2000);
-        await refreshCurrentView(true);
+        await refreshCurrentView(true, false);
         return;
       }
       connectSSE();
-      await refreshCurrentView(true);
+      await refreshCurrentView(true, false);
     } catch (_) {
       // Fallback gracefully when opened as static-only files without a backend API
       enableStandaloneMode();
-      await refreshCurrentView(true);
+      await refreshCurrentView(true, false);
     }
   }
 
@@ -1478,8 +1587,8 @@ th {
     sseSource.onmessage = (evt) => {
       try {
         const msg = JSON.parse(evt.data);
-        if (msg.type === "update" && !isEditingAdminForm()) {
-          refreshCurrentView(false);
+        if (msg.type === "update") {
+          refreshCurrentView(false, true);
         }
       } catch (_) {}
     };
@@ -1603,33 +1712,14 @@ th {
       .map((b) => `<option value="${b.id}" ${b.id === state.boothId ? "selected" : ""}>${esc(b.name)} (${esc(b.location)})</option>`)
       .join("");
 
-    const standingsRows = standings
-      .map((st) => {
-        const blind = settings.blind_mode;
-        return `
-          <tr>
-            <td class="center"><strong>${blind ? "?" : `${st.rank}위`}</strong></td>
-            <td>
-              <span class="team-badge">
-                <span class="team-dot" style="background:${esc(st.color)}"></span>
-                ${esc(st.name)}
-              </span>
-            </td>
-            <td class="num">${blind ? "???" : `${st.match_points}점 (${st.match_wins}승)`}</td>
-            <td class="num">${blind ? "???" : `${st.mission_points}점`}</td>
-            <td class="num">${blind ? "???" : `${st.final_points}점`}</td>
-            <td class="num"><strong>${blind ? "???" : `${st.total_points}점`}</strong></td>
-          </tr>
-        `;
-      })
-      .join("");
+    const standingsRows = buildHomeStandingsRows(settings, standings);
 
     return `
       <div class="container">
         <div class="hero">
-          <h1>${esc(settings.event_title)}</h1>
+          <h1 data-home-title>${esc(settings.event_title)}</h1>
           <p>8개 부스 동시 점수 입력 · 실시간 집계 · 6개 조 최종 대결 통합 시스템</p>
-          ${renderStatusPills(settings)}
+          <div data-home-status>${renderStatusPills(settings)}</div>
         </div>
 
         <div class="grid-3">
@@ -1678,7 +1768,7 @@ th {
         <div class="card">
           <div class="card-title">
             <span>📊 6개 조 실시간 순위</span>
-            ${settings.blind_mode ? `<span class="pill pill-blind">블라인드 모드 적용 중</span>` : ""}
+            <span data-home-blind-badge>${settings.blind_mode ? `<span class="pill pill-blind">블라인드 모드 적용 중</span>` : ""}</span>
           </div>
           <div class="table-wrap">
             <table>
@@ -1692,7 +1782,7 @@ th {
                   <th class="num">총점</th>
                 </tr>
               </thead>
-              <tbody>${standingsRows}</tbody>
+              <tbody data-home-standings>${standingsRows}</tbody>
             </table>
           </div>
         </div>
@@ -2159,7 +2249,7 @@ th {
         <div class="topbar-inner">
           <div class="brand">🎛️ 관리자(본부) 대시보드</div>
           <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-            ${renderStatusPills(settings)}
+            <div data-admin-status>${renderStatusPills(settings)}</div>
             <a href="#home" class="btn btn-outline btn-sm">홈</a>
             <button type="button" id="admin-logout-btn" class="btn btn-outline btn-sm">로그아웃</button>
           </div>
@@ -2283,6 +2373,7 @@ th {
       else app.innerHTML = renderHome();
     }
     bindEvents();
+    lastRenderedFingerprint = getViewFingerprint();
   }
 
   function bindEvents() {
